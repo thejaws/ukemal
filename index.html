@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ukemål – mikrotrening</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7280;--ac:#2563eb;--ok:#16a34a;--warn:#d97706;--bd:#e5e7eb}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--ac);color:#fff;padding:14px 16px}header h1{margin:0;font-size:1.2rem}
+nav{display:flex;background:#fff;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+nav button{flex:1;padding:12px 4px;border:0;background:none;font-size:.95rem;color:var(--mut);border-bottom:3px solid transparent}
+nav button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:1.05rem;margin:0 0 10px}h3{font-size:.95rem;margin:12px 0 6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar{height:10px;background:#e5e7eb;border-radius:6px;overflow:hidden;flex:1;min-width:80px}.bar>div{height:100%;background:var(--ac)}
+.bar.done>div{background:var(--ok)}
+input,select{padding:9px;border:1px solid var(--bd);border-radius:8px;font-size:1rem}
+input[type=number]{width:90px}
+button.b{padding:9px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-size:.95rem}
+button.s{padding:5px 9px;border:1px solid var(--bd);border-radius:6px;background:#fff;font-size:.8rem}
+button.del{color:#b91c1c}
+.mut{color:var(--mut);font-size:.85rem}.big{font-size:2rem;font-weight:700}
+.ok{color:var(--ok)}.warn{color:var(--warn)}
+ul.log{list-style:none;padding:0;margin:6px 0}ul.log li{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:.9rem;align-items:center}
+.line{border-top:1px solid var(--bd);padding:10px 0}
+.days{display:flex;gap:4px}.days span{flex:1;text-align:center;padding:6px 0;border-radius:6px;background:#e5e7eb;font-size:.75rem}
+.days span.g{background:var(--ok);color:#fff}.days span.r{background:#fde68a}
+dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,380px)}dialog label{display:block;margin:8px 0 4px;font-size:.85rem}
+dialog input,dialog select{width:100%}
+</style>
+</head>
+<body>
+<header><h1>Ukemål – mikrotrening</h1></header>
+<nav>
+<button data-v="uke" class="on">Uke</button><button data-v="push">Pushups</button><button data-v="okt">Økt</button><button data-v="hist">Historikk</button>
+</nav>
+<main id="app"></main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script>
+// ---------- Konfigurasjon ----------
+const CATS = {
+  holds:{navn:"Static holds",mal:3,ovelser:[
+    {id:"90",navn:"90-graderen",type:"sek",varianter:["Mot vegg","Fritt på huk"],linjer:["Hold 1","Hold 2"]},
+    {id:"planke",navn:"Planke / sideplanke",type:"sek",varianter:["Planke","Sideplanke høyre","Sideplanke venstre"],linjer:["Hold 1","Hold 2"]},
+    {id:"grep",navn:"Grepsstyrke",type:"sek",varianter:["Håndtrener"],linjer:["Hold 1","Hold 2"]}]},
+  spenst:{navn:"Spenst",mal:3,ovelser:[
+    {id:"split",navn:"Split-stance",type:"sek",varianter:["Standard"],linjer:["Høyre","Venstre"]},
+    {id:"tau",navn:"Hoppetau",type:"hopp",varianter:["To bein","Ettbens"],linjer:["Sett 1"]},
+    {id:"splitthopp",navn:"Splitthopp",type:"reps",varianter:["Standard"],linjer:["Sett 1","Sett 2","Sett 3"]},
+    {id:"knebhopp",navn:"Knebøyhopp",type:"reps",varianter:["Standard"],linjer:["Sett 1","Sett 2","Sett 3"]}]},
+  lop:{navn:"Løpestyrke",mal:2,ovelser:[{id:"lopnotat",navn:"Løpestyrke (øvelser kommer)",type:"reps",varianter:["Fritt"],linjer:["Sett 1"]}]},
+  ski:{navn:"Skistyrke",mal:2,ovelser:[{id:"skinotat",navn:"Skistyrke (øvelser kommer)",type:"reps",varianter:["Fritt"],linjer:["Sett 1"]}]}
+};
+const ENHET={sek:"sek",hopp:"hopp",reps:"reps"};
+const PUSH_START=25, PUSH_SLUTT=30;
+
+// ---------- Lagring ----------
+const KEY="ukemal_v2";
+let D=JSON.parse(localStorage.getItem(KEY)||'{"push":[],"okter":[],"logg":[]}');
+const save=()=>localStorage.setItem(KEY,JSON.stringify(D));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+// ---------- Dato-hjelpere ----------
+const pad=n=>String(n).padStart(2,"0");
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+":"+pad(d.getMinutes())};
+const today=()=>dkey(new Date());
+function monday(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function weekDays(){const m=monday();return [...Array(7)].map((_,i)=>{const x=new Date(m);x.setDate(m.getDate()+i);return dkey(x)})}
+const fmtDato=k=>{const [y,m,d]=k.split("-");return `${d}.${m}.${y}`};
+function setTime(ts,hhmm,datoKey){const d=new Date(ts);if(datoKey){const [y,m,dd]=datoKey.split("-").map(Number);d.setFullYear(y,m-1,dd)}
+  const [h,mi]=hhmm.split(":").map(Number);d.setHours(h,mi,0,0);return d.getTime()}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// ---------- Pushups-logikk (adaptiv) ----------
+function pushDays(){
+  const by={};D.push.forEach(s=>{const k=dkey(new Date(s.ts));(by[k]=by[k]||[]).push(s)});
+  const res={};if(!D.push.length)return {res,todayTarget:PUSH_START,ferdig:false};
+  const first=Object.keys(by).sort()[0];
+  let d=new Date(first+"T12:00:00"),end=new Date(today()+"T12:00:00"),mal=PUSH_START,ferdig=false;
+  while(d<=end){const k=dkey(d),s=by[k]||[],sum=s.reduce((a,b)=>a+b.reps,0),maks=s.reduce((a,b)=>Math.max(a,b.reps),0);
+    const gronn=sum>=mal;res[k]={mal,sum,maks,gronn,sett:s.length,ferdigFor:ferdig};
+    if(maks>=PUSH_SLUTT)ferdig=true;
+    if(k!==today()&&gronn&&!ferdig)mal++;
+    if(k===today()){res[k].ferdig=ferdig}
+    d.setDate(d.getDate()+1)}
+  return {res,todayTarget:res[today()]?res[today()].mal:mal,ferdig};
+}
+
+// ---------- Øktlogikk ----------
+const oktLogg=id=>D.logg.filter(l=>l.okt===id).sort((a,b)=>a.ts-b.ts);
+function oktInfo(o){const l=oktLogg(o.id);if(!l.length)return null;
+  return {dato:dkey(new Date(l[0].ts)),start:l[0].ts,slutt:l[l.length-1].ts,ant:l.length}}
+function forrigeBest(ov,variant,ekskOkt){
+  const l=D.logg.filter(x=>x.ov===ov&&x.variant===variant&&x.okt!==ekskOkt).sort((a,b)=>b.ts-a.ts);
+  if(!l.length)return "";return `forrige ${l[0].verdi}, best ${Math.max(...l.map(x=>x.verdi))}`}
+
+// ---------- Visninger ----------
+let view="uke",aktivKat="holds";
+const app=document.getElementById("app");
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));render()});
+
+function render(){({uke:vUke,push:vPush,okt:vOkt,hist:vHist})[view]()}
+
+function vUke(){
+  const wd=weekDays(),P=pushDays();
+  let gronn=0;const dager=wd.map((k,i)=>{const r=P.res[k];if(r&&r.gronn&&r.sett)gronn++;
+    const cls=r&&r.sett?(r.gronn?"g":"r"):"";return `<span class="${cls}">${"MTOTFLS"[i]}</span>`}).join("");
+  let h=`<div class="card"><h2>Uke fra ${fmtDato(wd[0])}</h2>
+  <div class="row"><b style="width:120px">Pushups</b><div class="bar ${gronn>=7?"done":""}"><div style="width:${gronn/7*100}%"></div></div><span>${gronn}/7</span></div>
+  <div class="days" style="margin:8px 0 14px">${dager}</div>`;
+  for(const [k,c] of Object.entries(CATS)){
+    const n=D.okter.filter(o=>o.kat===k).map(oktInfo).filter(i=>i&&wd.includes(i.dato)).length;
+    h+=`<div class="row" style="margin:8px 0"><b style="width:120px">${c.navn}</b><div class="bar ${n>=c.mal?"done":""}"><div style="width:${Math.min(1,n/c.mal)*100}%"></div></div><span>${n}/${c.mal}</span></div>`}
+  h+=`</div><div class="card"><p class="mut">Øktene kan tas på valgfri dag. Pushups-målet i dag: <b>${P.todayTarget}</b> reps${P.ferdig?" (progresjon fullført – 30 i ett sett nådd)":""}.</p></div>`;
+  app.innerHTML=h}
+
+function vPush(){
+  const P=pushDays(),r=P.res[today()]||{mal:P.todayTarget,sum:0,maks:0},rest=Math.max(0,r.mal-r.sum);
+  const sett=D.push.filter(s=>dkey(new Date(s.ts))===today()).sort((a,b)=>a.ts-b.ts);
+  app.innerHTML=`<div class="card"><h2>Pushups i dag</h2>
+  <div class="row" style="justify-content:space-between"><div><div class="mut">Mål</div><div class="big">${r.mal}</div></div>
+  <div><div class="mut">Sum</div><div class="big ${r.sum>=r.mal?"ok":""}">${r.sum}</div></div>
+  <div><div class="mut">Rest</div><div class="big">${rest}</div></div><div><div class="mut">Største sett</div><div class="big">${r.maks}</div></div></div>
+  <div class="bar ${r.sum>=r.mal?"done":""}" style="margin:10px 0"><div style="width:${Math.min(1,r.sum/r.mal)*100}%"></div></div>
+  <div class="row"><input id="pr" type="number" min="1" inputmode="numeric" placeholder="reps"><button class="b" id="padd">Legg til sett</button></div>
+  ${P.ferdig?'<p class="ok">Du har tatt 30 i ett sett. Progresjonen er stoppet.</p>':""}
+  <h3>Dagens sett</h3><ul class="log">${sett.map(s=>`<li><span>${hm(s.ts)} – ${s.reps} reps</span><span><button class="s" data-pe="${s.id}">Rediger</button> <button class="s del" data-pd="${s.id}">Slett</button></span></li>`).join("")||'<li class="mut">Ingen sett ennå</li>'}</ul></div>`;
+  document.getElementById("padd").onclick=()=>{const v=parseInt(document.getElementById("pr").value);if(v>0){D.push.push({id:uid(),ts:Date.now(),reps:v});save();vPush()}};
+  bindPushEdit(vPush)}
+
+function bindPushEdit(cb){
+  app.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>{if(confirm("Slette settet?")){D.push=D.push.filter(s=>s.id!==b.dataset.pd);save();cb()}});
+  app.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>{const s=D.push.find(x=>x.id===b.dataset.pe);
+    dialog(`<h2>Rediger sett</h2><label>Reps</label><input name="v" type="number" value="${s.reps}"><label>Dato</label><input name="d" type="date" value="${dkey(new Date(s.ts))}"><label>Klokkeslett</label><input name="t" type="time" value="${hm(s.ts)}">`,
+    f=>{s.reps=parseInt(f.v.value)||s.reps;s.ts=setTime(s.ts,f.t.value,f.d.value);save();cb()})})}
+
+let aktivOkt=null;
+function vOkt(){
+  const c=CATS[aktivKat];
+  let o=aktivOkt&&D.okter.find(x=>x.id===aktivOkt&&x.kat===aktivKat);
+  let h=`<div class="card"><div class="row"><select id="kat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${k===aktivKat?"selected":""}>${v.navn}</option>`).join("")}</select>
+  ${o?`<button class="s" id="ny">Ny økt</button>`:`<button class="b" id="start">Start økt</button>`}</div>`;
+  if(o){const i=oktInfo(o);h+=`<p class="mut">Økt startet ${i?hm(i.start)+", "+i.ant+" registreringer":"– ingen registreringer ennå"}</p>`}
+  h+=`</div>`;
+  if(o){for(const ov of c.ovelser){
+    h+=`<div class="card"><h2>${ov.navn}</h2>`;
+    ov.linjer.forEach((ln,li)=>{const reg=oktLogg(o.id).filter(l=>l.ov===ov.id&&l.linje===li);
+      h+=`<div class="line"><div class="row"><b style="min-width:70px">${ln}</b>
+      ${ov.varianter.length>1?`<select data-var="${ov.id}-${li}">${ov.varianter.map(v=>`<option>${esc(v)}</option>`).join("")}</select>`:""}
+      <input type="number" min="0" inputmode="numeric" placeholder="${ENHET[ov.type]}" data-val="${ov.id}-${li}">
+      <button class="b" data-lagre="${ov.id}|${li}">Lagre</button></div>
+      <div class="mut" data-fb="${ov.id}-${li}"></div>
+      <ul class="log">${reg.map(l=>`<li><span>${hm(l.ts)} – ${l.verdi} ${ENHET[ov.type]}${ov.varianter.length>1?" · "+esc(l.variant):""}</span><span><button class="s" data-le="${l.id}">rediger</button> <button class="s del" data-ld="${l.id}">slett</button></span></li>`).join("")}</ul></div>`});
+    h+=`</div>`}}
+  app.innerHTML=h;
+  document.getElementById("kat").onchange=e=>{aktivKat=e.target.value;aktivOkt=null;vOkt()};
+  const st=document.getElementById("start")||document.getElementById("ny");
+  st.onclick=()=>{const n={id:uid(),kat:aktivKat,opprettet:Date.now()};D.okter.push(n);aktivOkt=n.id;save();vOkt()};
+  if(!o)return;
+  // forrige/best følger valgt variant
+  const oppdFB=(ovId,li)=>{const ov=c.ovelser.find(x=>x.id===ovId),sel=app.querySelector(`[data-var="${ovId}-${li}"]`);
+    app.querySelector(`[data-fb="${ovId}-${li}"]`).textContent=forrigeBest(ovId,sel?sel.value:ov.varianter[0],o.id)};
+  c.ovelser.forEach(ov=>ov.linjer.forEach((_,li)=>{oppdFB(ov.id,li);const sel=app.querySelector(`[data-var="${ov.id}-${li}"]`);if(sel)sel.onchange=()=>oppdFB(ov.id,li)}));
+  app.querySelectorAll("[data-lagre]").forEach(b=>b.onclick=()=>{const [ovId,li]=b.dataset.lagre.split("|"),ov=c.ovelser.find(x=>x.id===ovId);
+    const v=parseInt(app.querySelector(`[data-val="${ovId}-${li}"]`).value);if(isNaN(v))return;
+    const sel=app.querySelector(`[data-var="${ovId}-${li}"]`);
+    D.logg.push({id:uid(),okt:o.id,kat:aktivKat,ov:ovId,linje:+li,variant:sel?sel.value:ov.varianter[0],verdi:v,ts:Date.now()});save();vOkt()});
+  bindLoggEdit(vOkt)}
+
+function bindLoggEdit(cb){
+  app.querySelectorAll("[data-ld]").forEach(b=>b.onclick=()=>{if(confirm("Slette registreringen?")){D.logg=D.logg.filter(l=>l.id!==b.dataset.ld);save();cb()}});
+  app.querySelectorAll("[data-le]").forEach(b=>b.onclick=()=>{const l=D.logg.find(x=>x.id===b.dataset.le),ov=CATS[l.kat].ovelser.find(x=>x.id===l.ov);
+    dialog(`<h2>Rediger ${esc(ov.navn)}</h2><label>Verdi (${ENHET[ov.type]})</label><input name="v" type="number" value="${l.verdi}">
+    ${ov.varianter.length>1?`<label>Variant</label><select name="va">${ov.varianter.map(v=>`<option ${v===l.variant?"selected":""}>${esc(v)}</option>`).join("")}</select>`:""}
+    <label>Dato</label><input name="d" type="date" value="${dkey(new Date(l.ts))}"><label>Klokkeslett</label><input name="t" type="time" value="${hm(l.ts)}">`,
+    f=>{const v=parseInt(f.v.value);if(!isNaN(v))l.verdi=v;if(f.va)l.variant=f.va.value;l.ts=setTime(l.ts,f.t.value,f.d.value);save();cb()})})}
+
+function vHist(){
+  const P=pushDays();
+  const dager=Object.keys(P.res).sort().reverse().filter(k=>P.res[k].sett);
+  let h=`<div class="card"><h2>Pushups – tidligere dager</h2><ul class="log">${dager.map(k=>{const r=P.res[k];
+    return `<li><span>${fmtDato(k)}: ${r.sum}/${r.mal} · største ${r.maks}</span><span class="${r.gronn?"ok":"warn"}">${r.gronn?"Grønn":"Ikke nådd"}</span></li>`}).join("")||'<li class="mut">Ingen data</li>'}</ul>
+  <h3>Alle sett</h3><ul class="log">${D.push.slice().sort((a,b)=>b.ts-a.ts).slice(0,60).map(s=>`<li><span>${fmtDato(dkey(new Date(s.ts)))} ${hm(s.ts)} – ${s.reps} reps</span><span><button class="s" data-pe="${s.id}">Rediger</button> <button class="s del" data-pd="${s.id}">Slett</button></span></li>`).join("")}</ul></div>`;
+  const ok=D.okter.map(o=>({o,i:oktInfo(o)})).filter(x=>x.i).sort((a,b)=>b.i.start-a.i.start);
+  h+=`<div class="card"><h2>Siste økter</h2>`;
+  ok.slice(0,30).forEach(({o,i})=>{const min=Math.round((i.slutt-i.start)/60000);
+    h+=`<h3>${CATS[o.kat].navn} – ${fmtDato(i.dato)} ${hm(i.start)}–${hm(i.slutt)} (${min} min, ${i.ant} reg.)</h3><ul class="log">${oktLogg(o.id).map(l=>{const ov=CATS[l.kat].ovelser.find(x=>x.id===l.ov);
+      return `<li><span>${hm(l.ts)} ${esc(ov.navn)}${ov.varianter.length>1?" ("+esc(l.variant)+")":""}: ${l.verdi} ${ENHET[ov.type]}</span><span><button class="s" data-le="${l.id}">rediger</button> <button class="s del" data-ld="${l.id}">slett</button></span></li>`}).join("")}</ul>`});
+  if(!ok.length)h+=`<p class="mut">Ingen økter ennå</p>`;
+  h+=`<div class="row" style="margin-top:12px"><button class="s" id="exp">Eksporter data (JSON)</button></div></div>`;
+  app.innerHTML=h;bindPushEdit(vHist);bindLoggEdit(vHist);
+  document.getElementById("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:"application/json"}));a.download="ukemal-data.json";a.click()}}
+
+// ---------- Dialog ----------
+function dialog(html,onOk){const dl=document.getElementById("dlg"),f=document.getElementById("dlgForm");
+  f.innerHTML=html+`<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="s" value="x">Avbryt</button><button class="b" value="ok">Lagre</button></div>`;
+  f.onsubmit=e=>{if(e.submitter&&e.submitter.value==="ok")onOk(f.elements)};dl.showModal()}
+
+render();
+</script>
+</body>
+</html>
