@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>Ukemål – mikrotrening</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7280;--ac:#2563eb;--ok:#16a34a;--warn:#d97706;--bd:#e5e7eb}
@@ -203,6 +207,9 @@ function dialog(html,onOk){const dl=document.getElementById("dlg"),f=document.ge
   f.onsubmit=e=>{if(e.submitter&&e.submitter.value==="ok")onOk(f.elements)};dl.showModal()}
 
 render();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script>
 </body>
 </html>
