@@ -34,6 +34,8 @@ ul.log{list-style:none;padding:0;margin:6px 0}ul.log li{display:flex;justify-con
 .days span.g{background:var(--ok);color:#fff}.days span.r{background:#fde68a}
 dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,380px)}dialog label{display:block;margin:8px 0 4px;font-size:.85rem}
 dialog input,dialog select{width:100%}
+footer{max-width:640px;margin:0 auto;padding:4px 12px 70px;color:var(--mut);font-size:.8rem}
+#newv{position:fixed;left:0;right:0;bottom:0;background:#1d2330;color:#fff;padding:12px 16px;display:none;justify-content:space-between;align-items:center;gap:10px;z-index:20}
 </style>
 </head>
 <body>
@@ -42,6 +44,8 @@ dialog input,dialog select{width:100%}
 <button data-v="uke" class="on">Uke</button><button data-v="push">Pushups</button><button data-v="okt">Økt</button><button data-v="hist">Historikk</button>
 </nav>
 <main id="app"></main>
+<footer>Versjon <b id="ver"></b> <button class="s" id="upd">Sjekk oppdatering</button> <span id="updmsg"></span></footer>
+<div id="newv"><span>Ny versjon er klar.</span><button class="b" id="newvbtn">Oppdater</button></div>
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
@@ -62,6 +66,7 @@ const CATS = {
 };
 const ENHET={sek:"sek",hopp:"hopp",reps:"reps"};
 const PUSH_START=25, PUSH_SLUTT=30;
+const APP_VERSION="v2 · 3. des. 2026";
 
 // ---------- Lagring ----------
 const KEY="ukemal_v2";
@@ -209,7 +214,34 @@ function dialog(html,onOk){const dl=document.getElementById("dlg"),f=document.ge
 render();
 </script>
 <script>
-if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+// ---------- Versjon og oppdatering ----------
+document.getElementById('ver').textContent=APP_VERSION;
+document.getElementById('newvbtn').onclick=()=>location.reload();
+if('serviceWorker' in navigator){
+  const hadController=!!navigator.serviceWorker.controller;
+  let reg=null;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(hadController)document.getElementById('newv').style.display='flex';
+  });
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(r=>{
+      reg=r;
+      setInterval(()=>r.update(),60*60*1000);
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update()});
+    }).catch(()=>{});
+  });
+  document.getElementById('upd').onclick=async()=>{
+    const m=document.getElementById('updmsg');m.textContent='Sjekker…';
+    try{
+      const r=reg||await navigator.serviceWorker.getRegistration();
+      if(!r){m.textContent='Ingen service worker (kjører uten offline-støtte).';return}
+      await r.update();
+      setTimeout(()=>{m.textContent=(r.installing||r.waiting)?'Ny versjon lastes ned…':'Du har nyeste versjon ('+APP_VERSION+')'},800);
+    }catch(e){m.textContent='Kunne ikke sjekke (er du offline?)'}
+  };
+}else{
+  document.getElementById('upd').style.display='none';
+}
 </script>
 </body>
 </html>
