@@ -13,7 +13,7 @@
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx)}
 header{background:var(--ac);color:#fff;padding:14px 16px}header h1{margin:0;font-size:1.2rem}
 nav{display:flex;background:#fff;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
-nav button{flex:1;padding:12px 4px;border:0;background:none;font-size:.95rem;color:var(--mut);border-bottom:3px solid transparent}
+nav button{flex:1;padding:12px 2px;border:0;background:none;font-size:.88rem;color:var(--mut);border-bottom:3px solid transparent}
 nav button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
 main{max-width:640px;margin:0 auto;padding:12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
@@ -41,7 +41,7 @@ footer{max-width:640px;margin:0 auto;padding:4px 12px 70px;color:var(--mut);font
 <body>
 <header><h1>Ukemål – mikrotrening</h1></header>
 <nav>
-<button data-v="uke" class="on">Uke</button><button data-v="push">Pushups</button><button data-v="okt">Økt</button><button data-v="hist">Historikk</button>
+<button data-v="uke" class="on">Uke</button><button data-v="push">Pushups</button><button data-v="okt">Økt</button><button data-v="hist">Historikk</button><button data-v="graf">Grafer</button>
 </nav>
 <main id="app"></main>
 <footer>Versjon <b id="ver"></b> <button class="s" id="upd">Sjekk oppdatering</button> <span id="updmsg"></span></footer>
@@ -49,6 +49,7 @@ footer{max-width:640px;margin:0 auto;padding:4px 12px 70px;color:var(--mut);font
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
+<script src="graf.js"></script>
 <script>
 // ---------- Konfigurasjon ----------
 const CATS = {
@@ -66,7 +67,7 @@ const CATS = {
 };
 const ENHET={sek:"sek",hopp:"hopp",reps:"reps"};
 const PUSH_START=25, PUSH_SLUTT=30;
-const APP_VERSION="v2 · 3. des. 2026";
+const APP_VERSION="v3 · 29. des. 2026";
 
 // ---------- Lagring ----------
 const KEY="ukemal_v2";
@@ -114,7 +115,7 @@ let view="uke",aktivKat="holds";
 const app=document.getElementById("app");
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));render()});
 
-function render(){({uke:vUke,push:vPush,okt:vOkt,hist:vHist})[view]()}
+function render(){({uke:vUke,push:vPush,okt:vOkt,hist:vHist,graf:vGraf})[view]()}
 
 function vUke(){
   const wd=weekDays(),P=pushDays();
